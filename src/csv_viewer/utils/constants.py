@@ -16,3 +16,6 @@ COLUMN_SAMPLE_ROWS = 100
 
 # Search debounce delay (milliseconds)
 SEARCH_DEBOUNCE_MS = 200
+
+# Default font size for table view
+DEFAULT_FONT_SIZE = 10

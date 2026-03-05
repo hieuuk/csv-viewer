@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtCore import QSettings, Qt, QUrl
+from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -22,10 +22,13 @@ from csv_viewer.models.csv_table_model import CsvTableModel
 from csv_viewer.utils.constants import (
     APP_NAME,
     COLUMN_SAMPLE_ROWS,
+    DEFAULT_FONT_SIZE,
     FILE_FILTER,
     SUPPORTED_EXTENSIONS,
 )
 from csv_viewer.utils.file_assoc import get_exe_path, is_default_csv_viewer, set_default_csv_viewer
+from csv_viewer.utils.theme import apply_theme
+from csv_viewer.widgets.customization_dialog import CustomizationDialog
 from csv_viewer.widgets.filter_dialog import FilterDialog
 from csv_viewer.widgets.search_bar import SearchBar
 
@@ -40,6 +43,7 @@ class MainWindow(QMainWindow):
         self._setup_menus()
         self._setup_toolbar()
         self._setup_shortcuts()
+        self._load_settings()
         self._update_title()
 
         self.setAcceptDrops(True)
@@ -108,6 +112,12 @@ class MainWindow(QMainWindow):
         elif is_default_csv_viewer(exe_path):
             self._set_default_action.setEnabled(False)
             self._set_default_action.setText("Set as Default CSV Viewer (active)")
+
+        settings_menu.addSeparator()
+
+        customization_action = QAction("Customization...", self)
+        customization_action.triggered.connect(self._on_customization)
+        settings_menu.addAction(customization_action)
 
     def _setup_toolbar(self) -> None:
         toolbar = QToolBar("Search")
@@ -265,6 +275,38 @@ class MainWindow(QMainWindow):
             "Default CSV Viewer",
             "CSV Viewer has been set as the default application for .csv files.",
         )
+
+    # ── Settings / customization ────────────────────────────────
+
+    def _load_settings(self) -> None:
+        settings = QSettings(APP_NAME, APP_NAME)
+        family = settings.value("font/family", "")
+        size = int(settings.value("font/size", DEFAULT_FONT_SIZE))
+        if family:
+            self._table.setFont(QFont(family, size))
+        elif size != DEFAULT_FONT_SIZE:
+            font = self._table.font()
+            font.setPointSize(size)
+            self._table.setFont(font)
+
+        theme = settings.value("theme", "System")
+        apply_theme(theme)
+
+    def _on_customization(self) -> None:
+        dlg = CustomizationDialog(self)
+        current_font = self._table.font()
+        settings = QSettings(APP_NAME, APP_NAME)
+        current_theme = settings.value("theme", "System")
+        dlg.set_values(current_font.family(), current_font.pointSize(), current_theme)
+
+        if dlg.exec() == CustomizationDialog.DialogCode.Accepted:
+            font = QFont(dlg.font_family(), dlg.font_size())
+            self._table.setFont(font)
+
+            settings.setValue("font/family", dlg.font_family())
+            settings.setValue("font/size", dlg.font_size())
+            settings.setValue("theme", dlg.theme())
+            apply_theme(dlg.theme())
 
     # ── Helpers ──────────────────────────────────────────────
 
